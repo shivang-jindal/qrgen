@@ -91,6 +91,22 @@ test("--out writes the format implied by the extension", () => {
   }
 });
 
+test("--json and --out are different output modes", () => {
+  const { io, err, files } = fakeIo();
+  assert.equal(runCli(["hello", "--json", "--out", "qr.json"], io), 2);
+  assert.equal(files.size, 0);
+  assert.match(err.join(""), /cannot be combined/);
+});
+
+test("reads text from stdin with -", () => {
+  const direct = fakeIo();
+  assert.equal(runCli(["from stdin", "--json"], direct.io), 0);
+  const piped = fakeIo();
+  const io: CliIO = { ...piped.io, readStdin: () => "from stdin" };
+  assert.equal(runCli(["-", "--json"], io), 0);
+  assert.equal(piped.out.join(""), direct.out.join(""));
+});
+
 test("--out with an unknown extension is a usage error", () => {
   const { io, err, files } = fakeIo();
   assert.equal(runCli(["hello", "--out", "qr.gif"], io), 2);

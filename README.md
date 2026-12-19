@@ -31,12 +31,13 @@ npm link    # then run: qrgen "hello"
 
 ```
 qrgen <text> [options]
+qrgen - [options]                 read the text from stdin
 
 Options:
   --ec <L|M|Q|H>   Error correction level (default: M)
   --out <file>     Write to a file instead of stdout. The format follows the
                    extension: .svg, .txt, .png or .json
-  --json           Print the module matrix as JSON
+  --json           Print the module matrix as JSON (cannot be combined with --out)
   --scale <n>      Pixels per module for PNG and SVG output (default: 8)
   -h, --help       Show this help
 ```
@@ -52,6 +53,7 @@ qrgen "Hello, QR!" --ec H                    # maximum error correction
 qrgen "https://example.com" --out qr.svg     # crisp vector output
 qrgen "https://example.com" --out qr.png --scale 12
 qrgen "Hello, QR!" --json                   # matrix as JSON
+printf "from stdin" | qrgen - --out qr.svg  # text from stdin
 ```
 
 The maximum payload is 2953 bytes at level L (version 40), less at higher
@@ -106,7 +108,7 @@ against an outside implementation rather than only against itself.
 - One segment per symbol, no ECI. Text is always UTF-8 bytes.
 - No Micro QR, structured append, logo embedding or styling beyond
   foreground/background colours in SVG.
-- PNG output is 8-bit greyscale (no colour).
+- PNG output is 8-bit greyscale (no colour) and capped at 4096x4096 pixels to bound memory.
 - No decoder in the shipped CLI; the decoder exists only in the test suite.
 
 ## License

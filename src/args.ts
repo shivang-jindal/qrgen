@@ -27,6 +27,7 @@ export const HELP_TEXT = `qrgen - QR Code generator (ISO/IEC 18004)
 
 Usage:
   qrgen <text> [options]
+  qrgen - [options]                read the text from stdin
 
 Options:
   --ec <L|M|Q|H>   Error correction level (default: M)
@@ -103,6 +104,9 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     if (positionals.length === 0) throw new UsageError("missing text to encode; run qrgen --help");
     if (positionals.length > 1) throw new UsageError(`expected one text argument, got ${positionals.length}`);
     options.text = positionals[0];
+    if (options.json && options.out !== undefined) {
+      throw new UsageError("--json and --out cannot be combined; use --out <file>.json or --json");
+    }
   }
   return options;
 }
@@ -111,6 +115,8 @@ export interface CliIO {
   stdout(text: string): void;
   stderr(text: string): void;
   writeFile(path: string, data: string | Uint8Array): void;
+  /** Read all of stdin; required only when the text argument is "-". */
+  readStdin?(): string;
 }
 
 interface RenderedFile {
@@ -152,7 +158,14 @@ export function runCli(argv: readonly string[], io: CliIO): number {
     return 0;
   }
   try {
-    const qr = encodeText(options.text ?? "", { ec: options.ec });
+    let text = options.text ?? "";
+    if (text === "-") {
+      if (io.readStdin === undefined) {
+        throw new UsageError('reading text from stdin is not available in this environment; pass the text as an argument');
+      }
+      text = io.readStdin();
+    }
+    const qr = encodeText(text, { ec: options.ec });
     if (options.json) io.stdout(toJson(qr) + "\n");
     if (options.out !== undefined) {
       const { content } = renderFile(options.out, qr, options.scale);
