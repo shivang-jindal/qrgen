@@ -89,4 +89,5 @@ test("quiet zone and scale options are honoured, invalid scale rejected", () => 
   assert.equal(chunks[0].data.readUInt32BE(0), qr.size * 2);
   assert.throws(() => encodePng(qr, { scale: 0 }), RangeError);
   assert.throws(() => encodePng(qr, { scale: 1.5 }), RangeError);
+  assert.throws(() => encodePng(qr, { scale: 142 }), /too large/);
 });

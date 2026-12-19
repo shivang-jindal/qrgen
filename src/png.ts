@@ -47,6 +47,9 @@ export interface PngOptions {
   scale?: number;
 }
 
+/** Upper bound that keeps one PNG from exhausting memory (16 MiB of pixels). */
+export const MAX_PNG_DIMENSION = 4096;
+
 /** Encodes the symbol as a black-and-white PNG. */
 export function encodePng(qr: QrCode, options: PngOptions = {}): Buffer {
   const quiet = options.quietZone ?? 4;
@@ -56,6 +59,11 @@ export function encodePng(qr: QrCode, options: PngOptions = {}): Buffer {
   }
   const dimension = qr.size + quiet * 2;
   const width = dimension * scale;
+  if (width > MAX_PNG_DIMENSION) {
+    throw new RangeError(
+      `PNG would be ${width}x${width} pixels, which is too large; the maximum is ${MAX_PNG_DIMENSION}x${MAX_PNG_DIMENSION} (lower --scale)`,
+    );
+  }
 
   // One filter byte (0 = none) plus one byte per pixel, per scanline.
   const raw = Buffer.alloc((width + 1) * width);
