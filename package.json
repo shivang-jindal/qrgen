@@ -1,0 +1,32 @@
+{
+  "name": "qrgen",
+  "version": "0.1.0",
+  "description": "Zero-dependency QR Code generator (ISO/IEC 18004) for Node 24: SVG, ASCII, PNG and JSON matrix output.",
+  "type": "module",
+  "bin": {
+    "qrgen": "src/cli.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "start": "node src/cli.ts"
+  },
+  "keywords": [
+    "qr",
+    "qr-code",
+    "barcode",
+    "svg",
+    "png",
+    "cli",
+    "zero-dependency"
+  ],
+  "author": "Shivang Jindal",
+  "license": "MIT"
+}
