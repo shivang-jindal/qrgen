@@ -8,7 +8,8 @@
 import { encodeText } from "./qr.ts";
 import type { QrCode } from "./qr.ts";
 import { encodePng } from "./png.ts";
-import { toAscii, toJson, toSvg } from "./render.ts";
+import { QR_STYLES, toAscii, toJson, toSvg } from "./render.ts";
+import type { QrStyle } from "./render.ts";
 import { EC_LEVELS } from "./tables.ts";
 import type { EcLevel } from "./tables.ts";
 
@@ -20,6 +21,10 @@ export interface CliOptions {
   out?: string;
   json: boolean;
   scale?: number;
+  style?: QrStyle;
+  fg?: string;
+  bg?: string;
+  logoText?: string;
   help: boolean;
 }
 
@@ -35,12 +40,19 @@ Options:
                    extension: .svg, .txt, .png or .json
   --json           Print the module matrix as JSON
   --scale <n>      Pixels per module for PNG and SVG output (default: 8)
+  --style <name>   SVG module style: squares | rounded | dots (default: squares)
+  --fg <color>     SVG foreground color (default: #000000)
+  --bg <color>     SVG background color (default: #ffffff)
+  --logo-text <t>  Caption line under the SVG code
   -h, --help       Show this help
+
+  --style, --fg, --bg and --logo-text apply to SVG output, so they need
+  --out <file>.svg.
 
 Examples:
   qrgen "Hello, QR!"
   qrgen "Hello, QR!" --ec H
-  qrgen "Hello, QR!" --out qr.svg
+  qrgen "Hello, QR!" --out qr.svg --style dots --fg "#0f172a" --logo-text "scan me"
   qrgen "Hello, QR!" --out qr.png --scale 12
   qrgen "Hello, QR!" --json
 
@@ -49,6 +61,15 @@ Exit codes: 0 success, 1 encoding failure, 2 usage error.
 
 function isEcLevel(value: string): value is EcLevel {
   return (EC_LEVELS as readonly string[]).includes(value);
+}
+
+function isStyle(value: string): value is QrStyle {
+  return (QR_STYLES as readonly string[]).includes(value);
+}
+
+/** Hex color (#rgb, #rrggbb, #rrggbbaa) or a plain CSS color name. */
+function isColor(value: string): boolean {
+  return /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value) || /^[a-zA-Z]+$/.test(value);
 }
 
 export function parseArgs(argv: readonly string[]): CliOptions {
@@ -96,6 +117,32 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         options.scale = scale;
         break;
       }
+      case "--style": {
+        const value = argv[++i];
+        if (value === undefined) throw new UsageError(`--style needs a value: ${QR_STYLES.join(", ")}`);
+        if (!isStyle(value)) {
+          throw new UsageError(`invalid --style value "${value}"; expected ${QR_STYLES.join(", ")}`);
+        }
+        options.style = value;
+        break;
+      }
+      case "--fg":
+      case "--bg": {
+        const value = argv[++i];
+        if (value === undefined) throw new UsageError(`${arg} needs a color value`);
+        if (!isColor(value)) {
+          throw new UsageError(`invalid ${arg} color "${value}"; expected #rgb, #rrggbb, #rrggbbaa or a CSS color name`);
+        }
+        if (arg === "--fg") options.fg = value;
+        else options.bg = value;
+        break;
+      }
+      case "--logo-text": {
+        const value = argv[++i];
+        if (value === undefined) throw new UsageError("--logo-text needs a value");
+        options.logoText = value;
+        break;
+      }
       default:
         throw new UsageError(`unknown option "${arg}"`);
     }
@@ -106,6 +153,14 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     options.text = positionals[0];
     if (options.json && options.out !== undefined) {
       throw new UsageError("--json and --out cannot be combined; use --out <file>.json or --json");
+    }
+    const styled =
+      options.style !== undefined ||
+      options.fg !== undefined ||
+      options.bg !== undefined ||
+      options.logoText !== undefined;
+    if (styled && (options.out === undefined || !/\.svg$/i.test(options.out))) {
+      throw new UsageError("--style, --fg, --bg and --logo-text need SVG output: pass --out <file>.svg");
     }
   }
   return options;
@@ -123,17 +178,24 @@ interface RenderedFile {
   content: string | Uint8Array;
 }
 
-function renderFile(path: string, qr: QrCode, scale: number | undefined): RenderedFile {
+function renderFile(path: string, qr: QrCode, options: CliOptions): RenderedFile {
   const extension = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase();
-  const sizeOptions = scale === undefined ? {} : { scale };
   switch (extension) {
     case "svg":
-      return { content: toSvg(qr, sizeOptions) };
+      return {
+        content: toSvg(qr, {
+          scale: options.scale,
+          style: options.style,
+          dark: options.fg,
+          light: options.bg,
+          logoText: options.logoText,
+        }),
+      };
     case "txt":
     case "text":
       return { content: toAscii(qr) };
     case "png":
-      return { content: encodePng(qr, sizeOptions) };
+      return { content: encodePng(qr, options.scale === undefined ? {} : { scale: options.scale }) };
     case "json":
       return { content: toJson(qr) + "\n" };
     default:
@@ -168,7 +230,7 @@ export function runCli(argv: readonly string[], io: CliIO): number {
     const qr = encodeText(text, { ec: options.ec });
     if (options.json) io.stdout(toJson(qr) + "\n");
     if (options.out !== undefined) {
-      const { content } = renderFile(options.out, qr, options.scale);
+      const { content } = renderFile(options.out, qr, options);
       io.writeFile(options.out, content);
     } else if (!options.json) {
       io.stdout(toAscii(qr));

@@ -30,7 +30,7 @@ test("--help prints usage and exits 0", () => {
   const { io, out } = fakeIo();
   assert.equal(runCli(["--help"], io), 0);
   const help = out.join("");
-  for (const flag of ["--ec", "--out", "--json", "--scale", "--help"]) {
+  for (const flag of ["--ec", "--out", "--json", "--scale", "--style", "--fg", "--bg", "--logo-text", "--help"]) {
     assert.ok(help.includes(flag), `help mentions ${flag}`);
   }
 });
@@ -112,6 +112,49 @@ test("--out with an unknown extension is a usage error", () => {
   assert.equal(runCli(["hello", "--out", "qr.gif"], io), 2);
   assert.equal(files.size, 0);
   assert.match(err.join(""), /cannot infer output format/);
+});
+
+test("--style, --fg, --bg and --logo-text reach the SVG", () => {
+  const { io, files } = fakeIo();
+  const code = runCli(
+    ["hello", "--out", "qr.svg", "--style", "dots", "--fg", "#112233", "--bg", "white", "--logo-text", "hi there"],
+    io,
+  );
+  assert.equal(code, 0);
+  const svg = String(files.get("qr.svg"));
+  assert.match(svg, /<circle /);
+  assert.match(svg, /fill="#112233"/);
+  assert.match(svg, /fill="white"/);
+  assert.match(svg, />hi there<\/text>/);
+});
+
+test("styling options need SVG output", () => {
+  const cases = [
+    ["hello", "--style", "dots"],
+    ["hello", "--fg", "#fff"],
+    ["hello", "--out", "qr.png", "--logo-text", "x"],
+    ["hello", "--json", "--bg", "black"],
+  ];
+  for (const args of cases) {
+    const { io, err, files } = fakeIo();
+    assert.equal(runCli(args, io), 2, args.join(" "));
+    assert.match(err.join(""), /need SVG output/);
+    assert.equal(files.size, 0);
+  }
+});
+
+test("styling values are validated", () => {
+  const badStyle = fakeIo();
+  assert.equal(runCli(["hello", "--out", "qr.svg", "--style", "wavy"], badStyle.io), 2);
+  assert.match(badStyle.err.join(""), /invalid --style/);
+
+  const badColor = fakeIo();
+  assert.equal(runCli(["hello", "--out", "qr.svg", "--fg", "url(x)"], badColor.io), 2);
+  assert.match(badColor.err.join(""), /invalid --fg color/);
+
+  const missing = fakeIo();
+  assert.equal(runCli(["hello", "--out", "qr.svg", "--style"], missing.io), 2);
+  assert.match(missing.err.join(""), /--style needs a value/);
 });
 
 test("data that cannot fit exits 1 with the maximum in the message", () => {

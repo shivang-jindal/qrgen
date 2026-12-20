@@ -37,10 +37,19 @@ Options:
   --ec <L|M|Q|H>   Error correction level (default: M)
   --out <file>     Write to a file instead of stdout. The format follows the
                    extension: .svg, .txt, .png or .json
-  --json           Print the module matrix as JSON (cannot be combined with --out)
+  --json           Print the module matrix as JSON
   --scale <n>      Pixels per module for PNG and SVG output (default: 8)
+  --style <name>   SVG module style: squares | rounded | dots (default: squares)
+  --fg <color>     SVG foreground color (default: #000000)
+  --bg <color>     SVG background color (default: #ffffff)
+  --logo-text <t>  Caption line under the SVG code
   -h, --help       Show this help
 ```
+
+`--style`, `--fg`, `--bg` and `--logo-text` shape SVG output, so they need
+`--out <file>.svg`. Colors are `#rgb`, `#rrggbb`, `#rrggbbaa` or a CSS color
+name. The caption is XML-escaped and shrinks to stay inside the symbol width;
+it extends the canvas below the code instead of covering it.
 
 Exit codes: `0` success, `1` encoding failure (for example, text too long),
 `2` usage error.
@@ -53,6 +62,7 @@ qrgen "Hello, QR!" --ec H                    # maximum error correction
 qrgen "https://example.com" --out qr.svg     # crisp vector output
 qrgen "https://example.com" --out qr.png --scale 12
 qrgen "Hello, QR!" --json                   # matrix as JSON
+qrgen "menu" --out menu.svg --style rounded --fg "#0f172a" --bg "#fdf6e3" --logo-text "Table 4"
 printf "from stdin" | qrgen - --out qr.svg  # text from stdin
 ```
 
@@ -106,8 +116,7 @@ against an outside implementation rather than only against itself.
 - Byte mode only. Numeric, alphanumeric and Kanji modes are not implemented,
   so symbols for digit- or uppercase-only text are larger than they could be.
 - One segment per symbol, no ECI. Text is always UTF-8 bytes.
-- No Micro QR, structured append, logo embedding or styling beyond
-  foreground/background colours in SVG.
+- No Micro QR, structured append or logo image embedding. SVG styling covers module shape (squares, rounded, dots), foreground/background colors and a caption line; PNG output stays greyscale.
 - PNG output is 8-bit greyscale (no colour) and capped at 4096x4096 pixels to bound memory.
 - No decoder in the shipped CLI; the decoder exists only in the test suite.
 

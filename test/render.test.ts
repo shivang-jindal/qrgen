@@ -84,6 +84,44 @@ test("SVG scale controls the pixel size", () => {
   assert.throws(() => toSvg(qr, { scale: 0 }), RangeError);
 });
 
+test("SVG styles draw every dark module as a dot or a rounded square", () => {
+  const darkCount = qr.modules.flat().filter(Boolean).length;
+  const dots = toSvg(qr, { style: "dots" });
+  assert.equal((dots.match(/<circle /g) ?? []).length, darkCount);
+  assert.ok(!dots.includes("<path "));
+  const rounded = toSvg(qr, { style: "rounded" });
+  assert.equal((rounded.match(/<rect [^>]*rx=/g) ?? []).length, darkCount);
+  assert.ok(!rounded.includes("<path "));
+  assert.match(toSvg(qr, { style: "squares" }), /<path /);
+});
+
+test("SVG foreground and background colors are applied", () => {
+  const svg = toSvg(qr, { dark: "#0f172a", light: "ivory" });
+  assert.match(svg, /<rect width="29" height="29" fill="ivory"\/>/);
+  assert.match(svg, /<path d="[^"]*" fill="#0f172a"\/>/);
+});
+
+test("SVG caption extends the canvas and is XML-escaped", () => {
+  const plain = toSvg(qr, { logoText: "scan me" });
+  assert.match(plain, /viewBox="0 0 29 35"/);
+  assert.match(plain, /<text /);
+  assert.match(plain, />scan me<\/text>/);
+  const escaped = toSvg(qr, { logoText: '<b>&"hi"' });
+  assert.match(escaped, /&lt;b&gt;&amp;&quot;hi&quot;/);
+  assert.ok(!escaped.includes("<b>"));
+});
+
+test("SVG caption shrinks to fit long text", () => {
+  const fontSize = (text: string): number =>
+    Number(/font-size="([\d.]+)"/.exec(toSvg(qr, { logoText: text }))?.[1]);
+  assert.equal(fontSize("short"), 3);
+  assert.ok(fontSize("a much longer caption that would overflow") < 3);
+});
+
+test("SVG rejects unknown styles", () => {
+  assert.throws(() => toSvg(qr, { style: "wavy" as never }), RangeError);
+});
+
 test("JSON output matches the symbol", () => {
   const parsed = JSON.parse(toJson(qr));
   assert.equal(parsed.version, qr.version);
